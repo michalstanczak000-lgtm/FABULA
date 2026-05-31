@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Med Challenge Ultra 3D</title>
+    <style>
+        :root {
+            --bg-color: #08090f;
+            --container-bg: #11141d;
+            --text-color: #ffffff;
+            --accent-color: #00ffcc;
+            --panel-bg: #171b26;
+            --border-color: #242b3d;
+            --glow: 0 0 20px rgba(0, 255, 204, 0.3);
+        }
+
+        [data-theme="light"] {
+            --bg-color: #e4e8f0;
+            --container-bg: #ffffff;
+            --text-color: #111622;
+            --accent-color: #008f73;
+            --panel-bg: #f0f4f8;
+            --border-color: #cbd5e1;
+            --glow: 0 4px 15px rgba(0, 143, 115, 0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+            overflow: hidden;
+        }
+
+        #main-wrapper {
+            display: flex;
+            gap: 25px;
+            width: 1140px;
+            height: 660px;
+        }
+
+        #instruction-panel {
+            width: 300px;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: var(--glow);
+        }
+
+        .ins-header {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-color);
+            margin-bottom: 10px;
+            font-weight: 800;
+        }
+
+        .ins-title { font-size: 26px; font-weight: 700; margin-bottom: 15px; letter-spacing: -0.5px; }
+        .ins-text { font-size: 14px; color: var(--text-color); opacity: 0.75; line-height: 1.6; }
+        
+        .controls-list { margin-top: 25px; list-style: none; }
+        .controls-list li { 
+            margin-bottom: 12px; 
+            font-size: 14px; 
+            display: flex; 
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.03);
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .key { background: var(--border-color); padding: 4px 10px; border-radius: 6px; font-weight: bold; font-family: monospace; color: var(--accent-color); }
+
+        #game-container {
+            position: relative;
+            width: 815px;
+            height: 615px;
+            background-color: var(--container-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: var(--glow);
+            overflow: hidden;
+            align-self: center;
+        }
+
+        canvas { display: none; }
+
+        #top-bar {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 60px;
+            background: rgba(12, 15, 23, 0.9);
+            backdrop-filter: blur(10px);
+            border-bottom: 2px solid var(--border-color);
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 25px;
+            z-index: 5;
+        }
+
+        #progress-icons {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 6px 18px;
+            border-radius: 30px;
+            border: 1px solid var(--border-color);
+        }
+        .prog-step { opacity: 0.25; font-size: 20px; transition: all 0.4s; }
+        .prog-step.active { opacity: 1; transform: scale(1.2); }
+        .prog-step.done { opacity: 1; color: #2ecc71; }
+        .prog-line { opacity: 0.15; color: var(--text-color); font-size: 10px; }
+
+        #timer-bar-container {
+            width: 140px; height: 6px;
+            background-color: rgba(255,255,255,0.08);
+            border-radius: 10px; overflow: hidden;
+            margin-left: 15px;
+        }
+        #timer-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4757, #ff6b81); transition: width 0.1s linear; }
+        #timer-text { font-weight: 700; font-family: 'Courier New', monospace; font-size: 18px; width: 50px; text-align: right; color: #ff4757; }
+
+        #audio-controls {
+            position: absolute; bottom: 12px; right: 20px;
+            display: none; align-items: center; gap: 10px;
+            background: rgba(23, 27, 38, 0.8); padding: 5px 15px;
+            border-radius: 20px; border: 1px solid var(--border-color);
+            z-index: 15; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;
+        }
+        #volume-slider { width: 80px; accent-color: var(--accent-color); cursor: pointer; }
+
+        .screen {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 40px; position: absolute;
+            width: 100%; height: 100%; background: var(--container-bg); z-index: 10;
+        }
+
+        #theme-toggle {
+            position: absolute; top: 20px; right: 20px;
+            background: var(--panel-bg); border: 1px solid var(--border-color);
+            color: var(--text-color); padding: 8px 16px; border-radius: 30px;
+            cursor: pointer; font-weight: 700; font-size: 11px; z-index: 12; letter-spacing: 1px;
+        }
+
+        h1 { font-size: 42px; font-weight: 800; margin-bottom: 15px; letter-spacing: -1px; }
+        p.subtitle { font-size: 16px; opacity: 0.6; margin-bottom: 40px; max-width: 500px; line-height: 1.5; }
+        
+        #math-ui {
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            width: 100%; height: 100%; padding: 60px 20px 20px 20px;
+            background: radial-gradient(circle at center, rgba(0, 255, 204, 0.03) 0%, transparent 70%);
+        }
+        #math-box {
+            background: rgba(0,0,0,0.2); border: 2px solid var(--border-color);
+            padding: 30px; border-radius: 20px; box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; align-items: center;
+            max-width: 95%;
+        }
+        #math-question { font-size: 48px; font-weight: 800; margin-bottom: 25px; color: var(--accent-color); text-shadow: 0 0 20px rgba(0,255,204,0.4); font-family: monospace; text-align: center; word-break: break-all; }
+        #math-input {
+            font-size: 24px; padding: 10px 20px; width: 320px; text-align: center;
+            background: #090b11; color: var(--text-color); border: 2px solid var(--accent-color);
+            border-radius: 12px; outline: none; box-shadow: var(--glow); font-family: monospace;
+        }
+
+        #loading-screen {
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            position: absolute; width: 100%; height: 100%; background: #08090f; z-index: 20;
+        }
+        .load-title { font-size: 24px; font-weight: 800; letter-spacing: 4px; color: var(--accent-color); margin-bottom: 5px; text-transform: uppercase; }
+        .load-subtitle { font-size: 12px; opacity: 0.5; margin-bottom: 30px; letter-spacing: 1px; }
+        .load-bar-bg { width: 300px; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; position: relative; }
+        .load-bar-fill { width: 0%; height: 100%; background: var(--accent-color); box-shadow: 0 0 10px var(--accent-color); transition: width 0.05s linear; }
+        .load-status { font-family: monospace; font-size: 11px; margin-top: 15px; color: var(--accent-color); opacity: 0.8; }
+
+        .btn {
+            padding: 16px 40px; font-size: 16px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;
+            background-color: var(--accent-color); color: #08090f; border: none;
+            border-radius: 10px; cursor: pointer; text-decoration: none; box-shadow: var(--glow);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .btn:hover { transform: translateY(-3px); filter: brightness(1.1); box-shadow: 0 0 30px rgba(0, 255, 204, 0.6); }
+
+        #status-alert {
+            position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+            padding: 12px 35px; border-radius: 40px; font-weight: 800; font-size: 16px; letter-spacing: 1px;
+            display: none; z-index: 15; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="main-wrapper">
+        <div id="instruction-panel">
+            <div>
+                <div class="ins-header" id="panel-game-number">System Diagnostyczny</div>
+                <h2 class="ins-title" id="panel-game-title">Inicjalizacja</h2>
+                <p class="ins-text" id="panel-game-desc">Zsynchronizuj bio-sondy laboratoryjne, monitorując stan postępu za pomocą symboli w górnej sekcji interfejsu.</p>
+            </div>
+            <div id="panel-controls-box" style="display:none;">
+                <div class="ins-header">Polecenia mapowania</div>
+                <ul class="controls-list" id="panel-controls-list"></ul>
+            </div>
+            <div style="font-size: 11px; opacity: 0.3; font-family: monospace; letter-spacing: 1px;">LAB-OS v3.0.5 // 2026</div>
+        </div>
+
+        <div id="game-container">
+            <button id="theme-toggle">TRYB JASNY</button>
+
+            <div id="top-bar">
+                <span id="game-score-ui" style="font-weight:800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.6);"></span>
+                
+                <div id="progress-icons">
+                    <span class="prog-step" id="step-0">🧬</span>
+                    <span class="prog-line">─</span>
+                    <span class="prog-step" id="step-1">🔌</span>
+                    <span class="prog-line">─</span>
+                    <span class="prog-step" id="step-2">💊</span>
+                    <span class="prog-line">─</span>
+                    <span class="prog-step" id="step-3">🧮</span>
+                </div>
+
+                <div style="display: flex; align-items: center;">
+                    <div id="timer-text">0s</div>
+                    <div id="timer-bar-container"><div id="timer-bar"></div></div>
+                </div>
+            </div>
+
+            <div id="audio-controls">
+                <span>🔊 AUDIO</span>
+                <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.3">
+            </div>
+
+            <div id="status-alert"></div>
+            <canvas id="gameCanvas" width="815" height="555" style="margin-top:60px;"></canvas>
+
+            <div id="math-ui">
+                <div id="math-box">
+                    <div id="math-stage" style="font-size:14px; font-weight:700; letter-spacing: 2px; opacity:0.5; margin-bottom:10px; text-transform:uppercase;"></div>
+                    <div id="math-question"></div>
+                    <input type="text" id="math-input" autocomplete="off">
+                </div>
+            </div>
+
+            <div id="loading-screen">
+                <div class="load-title">Dekodowanie Transmisji</div>
+                <div class="load-subtitle">Uzyskiwanie dostępu do zabezpieczonego strumienia danych...</div>
+                <div class="load-bar-bg"><div id="load-fill" class="load-bar-fill"></div></div>
+                <div id="load-status" class="load-status">POSTĘP: 0%</div>
+            </div>
+
+            <div id="menu-screen" class="screen">
+                <h1 id="menu-title">CYBER MED CHALLENGE</h1>
+                <p class="subtitle" id="menu-subtitle">Zintegrowany moduł testów sprawności synaptycznej personelu medycznego.</p>
+                <button id="action-btn" class="btn">URUCHOM PROTOKÓŁ</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const menuScreen = document.getElementById('menu-screen');
+    const menuTitle = document.getElementById('menu-title');
+    const menuSubtitle = document.getElementById('menu-subtitle');
+    const actionBtn = document.getElementById('action-btn');
+    const themeToggle = document.getElementById('theme-toggle');
+    const topBar = document.getElementById('top-bar');
+    const timerBar = document.getElementById('timer-bar');
+    const timerText = document.getElementById('timer-text');
+    const scoreUi = document.getElementById('game-score-ui');
+    const statusAlert = document.getElementById('status-alert');
+    const audioControls = document.getElementById('audio-controls');
+    const volumeSlider = document.getElementById('volume-slider');
+
+    const mathUi = document.getElementById('math-ui');
+    const mathQuestion = document.getElementById('math-question');
+    const mathInput = document.getElementById('math-input');
+    const mathStage = document.getElementById('math-stage');
+
+    const loadingScreen = document.getElementById('loading-screen');
+    const loadFill = document.getElementById('load-fill');
+    const loadStatus = document.getElementById('load-status');
+
+    const pNumber = document.getElementById('panel-game-number');
+    const pTitle = document.getElementById('panel-game-title');
+    const pDesc = document.getElementById('panel-game-desc');
+    const pCtrlBox = document.getElementById('panel-controls-box');
+    const pCtrlList = document.getElementById('panel-controls-list');
+
+    const gamesList = [playSnake, playWires, playPaddle, playMath];
+    let currentGameIndex = 0;
+    
+    let gameInterval = null;
+    let timeStart = 0;
+    let gameDuration = 0;
+    let gameActive = false;
+    let keys = {};
+
+    let globalVolume = 0.3;
+    volumeSlider.addEventListener('input', (e) => {
+        globalVolume = parseFloat(e.target.value);
+        if (musicGainNode) musicGainNode.gain.setValueAtTime(globalVolume * 0.4, audioCtx.currentTime);
+    });
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let musicInterval = null;
+    let musicGainNode = null;
+
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (globalVolume === 0) return;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        gain.gain.setValueAtTime(globalVolume, audioCtx.currentTime);
+
+        if (type === 'hit') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(650, audioCtx.currentTime + 0.08);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.08);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+        } else if (type === 'wire') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.05);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.12);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.12);
+        } else if (type === 'paddle') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(300, audioCtx.currentTime + 0.05);
+            gain.gain.setValueAtTime(globalVolume * 0.6, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.06);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.06);
+        } else if (type === 'bonus') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1174.66, audioCtx.currentTime + 0.2);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.2);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        } else if (type === 'success') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08);
+            osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.16);
+            osc.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.24);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        } else if (type === 'fail') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(170, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(60, audioCtx.currentTime + 0.35);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.35);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+        }
+    }
+
+    function startBackgroundMusic() {
+        if (musicInterval) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        musicGainNode = audioCtx.createGain();
+        musicGainNode.connect(audioCtx.destination);
+        musicGainNode.gain.setValueAtTime(globalVolume * 0.4, audioCtx.currentTime);
+
+        const notes = [73.42, 73.42, 82.41, 73.42, 98.00, 87.31, 73.42, 65.41];
+        let step = 0;
+
+        musicInterval = setInterval(() => {
+            if (!gameActive || globalVolume === 0) return;
+            const osc = audioCtx.createOscillator();
+            const synGain = audioCtx.createGain();
+            
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(notes[step % notes.length], audioCtx.currentTime);
+            
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(400, audioCtx.currentTime);
+
+            osc.connect(filter);
+            filter.connect(synGain);
+            synGain.connect(musicGainNode);
+
+            synGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            synGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.22);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.25);
+            step++;
+        }, 250);
+    }
+
+    function stopBackgroundMusic() {
+        if (musicInterval) { clearInterval(musicInterval); musicInterval = null; }
+    }
+
+    themeToggle.addEventListener('click', () => {
+        if(document.body.getAttribute('data-theme') === 'light') {
+            document.body.removeAttribute('data-theme');
+            themeToggle.innerText = "TRYB JASNY";
+        } else {
+            document.body.setAttribute('data-theme', 'light');
+            themeToggle.innerText = "TRYB CIEMNY";
+        }
+    });
+
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    actionBtn.addEventListener('click', () => {
+        menuScreen.style.display = 'none';
+        themeToggle.style.display = 'none';
+        audioControls.style.display = 'flex';
+        gamesList[currentGameIndex]();
+    });
+
+    function setPanelInfo(num, title, desc, controls = null) {
+        pNumber.innerText = num; pTitle.innerText = title; pDesc.innerText = desc;
+        if(controls) {
+            pCtrlBox.style.display = 'block'; pCtrlList.innerHTML = '';
+            for(let k in controls) pCtrlList.innerHTML += `<li><span>${k}</span><span class="key">${controls[k]}</span></li>`;
+        } else { pCtrlBox.style.display = 'none'; }
+    }
+
+    function updateProgressSymbols() {
+        for(let i=0; i<4; i++) {
+            let el = document.getElementById(`step-${i}`);
+            el.className = "prog-step";
+            if(i === currentGameIndex) el.classList.add('active');
+            if(i < currentGameIndex) el.classList.add('done');
+        }
+    }
+
+    function updateTimer() {
+        if (!gameActive) return;
+        let elapsed = (Date.now() - timeStart) / 1000;
+        let timeLeft = gameDuration - elapsed;
+        if (timeLeft <= 0) { triggerGameOver("Limit czasu przekroczony!"); return; }
+        timerBar.style.width = (timeLeft / gameDuration * 100) + "%";
+        timerText.innerText = `${Math.ceil(timeLeft)}s`;
+    }
+
+    function showAlert(text, isSuccess) {
+        statusAlert.innerText = text;
+        statusAlert.style.display = 'block';
+        statusAlert.style.backgroundColor = isSuccess ? '#2ecc71' : '#ff4757';
+        statusAlert.style.color = '#ffffff';
+        setTimeout(() => { statusAlert.style.display = 'none'; }, 1800);
+    }
+
+    function startFinalLoading() {
+        audioControls.style.display = 'none';
+        loadingScreen.style.display = 'flex';
+        setPanelInfo("LAB-OS", "Przekierowanie", "Trwa opuszczanie środowiska testowego...");
+
+        let progress = 0;
+        let loadInterval = setInterval(() => {
+            progress += Math.floor(Math.random() * 3) + 1;
+            if (progress >= 100) {
+                progress = 100;
+                clearInterval(loadInterval);
+                loadStatus.innerText = "OTWIERANIE FILMU...";
+                
+                setTimeout(() => {
+                    // Zmiana całej strony na adres filmu w tej samej karcie
+                    window.location.href = "https://www.youtube.com/watch?v=ABpH0iEZ_WA";
+                }, 400);
+            }
+            loadFill.style.width = progress + "%";
+            loadStatus.innerText = `PRZYGOTOWANIE ADRESU: ${progress}%`;
+        }, 50);
+    }
+
+    function triggerGameSuccess() {
+        gameActive = false; clearInterval(gameInterval); stopBackgroundMusic();
+        playSound('success');
+        showAlert("PRODUKTYWNOŚĆ OPTYMALNA", true);
+        currentGameIndex++;
+        setTimeout(() => {
+            canvas.style.display = 'none'; mathUi.style.display = 'none'; topBar.style.display = 'none';
+            if(currentGameIndex < gamesList.length) {
+                menuScreen.style.display = 'flex'; themeToggle.style.display = 'block';
+                menuTitle.innerText = "KROK UKOŃCZONY";
+                menuSubtitle.innerText = "Struktura stabilna. Przygotowanie do wdrożenia kolejnego podsystemu diagnostycznego.";
+                actionBtn.innerText = "KONTYNUUJ PROCEDURĘ";
+                previewNextPanelInfo();
+            } else {
+                startFinalLoading();
+            }
+        }, 1800);
+    }
+
+    function triggerGameOver(reason) {
+        gameActive = false; clearInterval(gameInterval); stopBackgroundMusic();
+        playSound('fail'); showAlert(reason, false);
+        setTimeout(() => {
+            canvas.style.display = 'none'; mathUi.style.display = 'none'; topBar.style.display = 'none';
+            menuScreen.style.display = 'flex'; themeToggle.style.display = 'block';
+            menuTitle.innerText = "ANOMALIA SYSTEMOWA";
+            menuSubtitle.innerText = `Powód: ${reason}. System zresetował bieżący podpunkt. Podejmij ponowną próbę rekonfiguracji.`;
+            actionBtn.innerText = "RESTARTUJ MODUŁ";
+        }, 1800);
+    }
+
+    function previewNextPanelInfo() {
+        if(currentGameIndex === 1) setPanelInfo("Test 02", "Mostkowanie Światłowodów", "Połącz ze sobą gniazda laboratoryjne o identycznych kodach DNA. Ekspresowy czas reakcji: 15 sekund.", {"Połączenie": "Mysz (Przeciągnij)"});
+        if(currentGameIndex === 2) setPanelInfo("Test 03", "Ekstrakcja Bakterii", "Rozbij 3 poziomy bloków. Po 3 uderzeniach złap spadający fioletowy rdzeń, aby aktywować drugą kulkę!", {"Ruch kapsuły": "Strzałki ← / →"});
+        if(currentGameIndex === 3) setPanelInfo("Test 04", "Kalibracja Synaps", "Wprowadź poprawne sumy kontrolne dla algorytmów. Uwaga na ostatni etap przeciążenia!", {"Zatwierdzenie": "Klawisz ENTER"});
+    }
+
+    setPanelInfo("Test 01", "Sonda Kapsułkowa 3D", "Steruj mikro-sondą medyczną w ograniczonej barierze tkankowej. Zgromadź 8 bio-kapsułek.", {"Poruszanie": "Strzałki klawiatury"});
+
+    function playSnake() {
+        setPanelInfo("Test 01", "Sonda Kapsułkowa 3D", "Obszar operacyjny został zawężony. Zgromadź 8 kapsułek wewnątrz wyznaczonej strefy laboratoryjnej.", {"Poruszanie": "Strzałki"});
+        canvas.style.display = 'block'; topBar.style.display = 'flex';
+        updateProgressSymbols();
+        gameDuration = 45; timeStart = Date.now(); gameActive = true;
+        startBackgroundMusic();
+
+        const grid = 20; const arenaW = 400; const arenaH = 400;
+        const arenaX = (canvas.width - arenaW) / 2;
+        const arenaY = 55 + (canvas.height - 55 - arenaH) / 2;
+
+        let snake = [{x: arenaX + 100, y: arenaY + 100}, {x: arenaX + 80, y: arenaY + 100}, {x: arenaX + 60, y: arenaY + 100}];
+        let dx = grid, dy = 0; let score = 0; const target = 8;
+
+        function spawnCapsule() {
+            let cols = arenaW / grid; let rows = arenaH / grid;
+            return { x: arenaX + Math.floor(Math.random() * cols) * grid, y: arenaY + Math.floor(Math.random() * rows) * grid };
+        }
+        let capsule = spawnCapsule();
+
+        let nextDx = dx, nextDy = dy;
+        const handleSnakeInput = (e) => {
+            if (e.key === 'ArrowUp' && dy === 0) { nextDx = 0; nextDy = -grid; }
+            if (e.key === 'ArrowDown' && dy === 0) { nextDx = 0; nextDy = grid; }
+            if (e.key === 'ArrowLeft' && dx === 0) { nextDx = -grid; nextDy = 0; }
+            if (e.key === 'ArrowRight' && dx === 0) { nextDx = grid; nextDy = 0; }
+        };
+        window.addEventListener('keydown', handleSnakeInput);
+
+        let lastUpdate = 0;
+        gameInterval = setInterval(() => {
+            updateTimer(); if(!gameActive) { window.removeEventListener('keydown', handleSnakeInput); return; }
+            let now = Date.now(); if (now - lastUpdate < 85) return; lastUpdate = now;
+
+            dx = nextDx; dy = nextDy; const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+            if (head.x < arenaX || head.x >= arenaX + arenaW || head.y < arenaY || head.y >= arenaY + arenaH) {
+                window.removeEventListener('keydown', handleSnakeInput); triggerGameOver("Uderzenie w barierę tkankową!"); return;
+            }
+            for(let cell of snake) { if(head.x === cell.x && head.y === cell.y) { window.removeEventListener('keydown', handleSnakeInput); triggerGameOver("Przerwanie ciągłości sondy!"); return; } }
+
+            snake.unshift(head);
+            if (head.x === capsule.x && head.y === capsule.y) {
+                score++; playSound('hit');
+                if (score >= target) { window.removeEventListener('keydown', handleSnakeInput); triggerGameSuccess(); return; }
+                capsule = spawnCapsule();
+            } else { snake.pop(); }
+
+            ctx.fillStyle = "#0c101b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "rgba(0, 255, 204, 0.4)"; ctx.lineWidth = 3; ctx.strokeRect(arenaX, arenaY, arenaW, arenaH);
+            ctx.fillStyle = "rgba(0, 255, 204, 0.02)"; ctx.fillRect(arenaX, arenaY, arenaW, arenaH);
+
+            scoreUi.innerText = `Sonda DNA: ${score} / ${target} Kapsułek`;
+            snake.forEach((cell, index) => {
+                let cx = cell.x + 10; let cy = cell.y + 10;
+                let grad = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, 10);
+                if (index === 0) { grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.3, '#00ffcc'); grad.addColorStop(1, '#004433'); }
+                else { grad.addColorStop(0, '#9effeb'); grad.addColorStop(0.4, '#00ffcc'); grad.addColorStop(1, '#00221a'); }
+                ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+            });
+
+            let capCx = capsule.x + 10; let capCy = capsule.y + 10;
+            let gradRed = ctx.createRadialGradient(capCx - 3, capCy - 3, 1, capCx, capCy, 10);
+            gradRed.addColorStop(0, '#ff9b9b'); gradRed.addColorStop(0.5, '#ff4757'); gradRed.addColorStop(1, '#900c1c');
+            ctx.fillStyle = gradRed; ctx.beginPath(); ctx.arc(capCx, capCy, 10, 0, Math.PI*2); ctx.fill();
+        }, 1000/60);
+    }
+
+    function playWires() {
+        setPanelInfo("Test 02", "Mostkowanie Światłowodów", "Połącz porty. Krytyczny czas operacji skrócony do 15 sekund!", {"Połączenie": "Przeciągaj Mysz"});
+        canvas.style.display = 'block'; topBar.style.display = 'flex';
+        updateProgressSymbols();
+        gameDuration = 15; timeStart = Date.now(); gameActive = true;
+        startBackgroundMusic();
+
+        const wireData = [
+            { color: "#ff4757", kanji: "赤" }, { color: "#2ecc71", kanji: "緑" },
+            { color: "#1e90ff", kanji: "青" }, { color: "#ffa500", kanji: "橙" },
+            { color: "#9b59b6", kanji: "紫" }, { color: "#ff69b4", kanji: "桃" }
+        ];
+        let leftSide = [...wireData]; let rightSide = [...wireData];
+        for (let i = leftSide.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [leftSide[i], leftSide[j]] = [leftSide[j], leftSide[i]]; }
+        for (let i = rightSide.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rightSide[i], rightSide[j]] = [rightSide[j], rightSide[i]]; }
+
+        let leftNodes = leftSide.map((d, i) => ({x: 130, y: 90 + i*78, color: d.color, kanji: d.kanji, id: i}));
+        let rightNodes = rightSide.map((d, i) => ({x: 685, y: 90 + i*78, color: d.color, kanji: d.kanji, id: i}));
+        let connections = []; let selectedNode = null; let mouseX = 0, mouseY = 0;
+
+        const getMousePos = e => { const rect = canvas.getBoundingClientRect(); return { x: e.clientX - rect.left, y: e.clientY - rect.top }; };
+        const mousedown = e => {
+            let pos = getMousePos(e);
+            leftNodes.forEach(node => { if(Math.hypot(node.x - pos.x, node.y - pos.y) < 22 && !connections.some(c => c.l_id === node.id)) selectedNode = node; });
+        };
+        const mousemove = e => { let pos = getMousePos(e); mouseX = pos.x; mouseY = pos.y; };
+        const mouseup = e => {
+            if(!selectedNode) return; let pos = getMousePos(e);
+            rightNodes.forEach(node => {
+                if(Math.hypot(node.x - pos.x, node.y - pos.y) < 22 && node.color === selectedNode.color) {
+                    connections.push({l_id: selectedNode.id, r_id: node.id, color: node.color}); playSound('wire');
+                }
+            });
+            selectedNode = null; if(connections.length === 6) { cleanup(); triggerGameSuccess(); }
+        };
+
+        canvas.addEventListener('mousedown', mousedown); canvas.addEventListener('mousemove', mousemove); window.addEventListener('mouseup', mouseup);
+        function cleanup() { canvas.removeEventListener('mousedown', mousedown); canvas.removeEventListener('mousemove', mousemove); window.removeEventListener('mouseup', mouseup); }
+
+        gameInterval = setInterval(() => {
+            updateTimer(); if(!gameActive) { cleanup(); return; }
+            ctx.fillStyle = "#0c101b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            scoreUi.innerText = `Światłowody: ${connections.length} / 6 Połączeń`;
+
+            connections.forEach(c => {
+                let l = leftNodes.find(n => n.id === c.l_id), r = rightNodes.find(n => n.id === c.r_id);
+                ctx.beginPath(); ctx.strokeStyle = c.color; ctx.lineWidth = 6; ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.stroke();
+            });
+            if(selectedNode) { ctx.beginPath(); ctx.strokeStyle = selectedNode.color; ctx.lineWidth = 5; ctx.moveTo(selectedNode.x, selectedNode.y); ctx.lineTo(mouseX, mouseY); ctx.stroke(); }
+
+            leftNodes.forEach(n => drawCircularPort(n, true)); rightNodes.forEach(n => drawCircularPort(n, false));
+
+            function drawCircularPort(node, isLeft) {
+                ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.arc(node.x, node.y, 24, 0, Math.PI*2); ctx.fill();
+                let portGrad = ctx.createRadialGradient(node.x, node.y, 12, node.x, node.y, 22);
+                portGrad.addColorStop(0, '#0f1219'); portGrad.addColorStop(1, '#222836');
+                ctx.fillStyle = portGrad; ctx.beginPath(); ctx.arc(node.x, node.y, 20, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = node.color; ctx.font = "bold 18px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(node.kanji, node.x, node.y);
+            }
+        }, 1000/60);
+    }
+
+    function playPaddle() {
+        setPanelInfo("Test 03", "Ekstrakcja Bakterii", "Rozbij 3 warstwy bloków. Po zniszczeniu 3 klocków złap spadający fioletowy rdzeń, by zyskać DRUGĄ KULKĘ!", {"Sterowanie": "Strzałki ← / →"});
+        canvas.style.display = 'block'; topBar.style.display = 'flex';
+        updateProgressSymbols();
+        gameDuration = 45; timeStart = Date.now(); gameActive = true;
+        startBackgroundMusic();
+
+        let paddleW = 140, paddleH = 16; let paddleX = (canvas.width - paddleW) / 2; let paddleY = canvas.height - 50;
+        let balls = [{ x: canvas.width / 2, y: canvas.height - 120, dx: 4, dy: -5, radius: 9, isBonus: false }];
+        let destroyedCount = 0;
+        let bonusItem = null;
+
+        let rows = 3, cols = 6; let blockW = 110, blockH = 24; let padding = 14;
+        let offsetTop = 85; let offsetLeft = (canvas.width - (cols * (blockW + padding) - padding)) / 2;
+        let bricks = [];
+        
+        for(let r=0; r<rows; r++) {
+            bricks[r] = [];
+            for(let c=0; c<cols; c++) {
+                bricks[r][c] = { x: offsetLeft + c*(blockW+padding), y: offsetTop + r*(blockH+padding), status: 1, row: r };
+            }
+        }
+
+        gameInterval = setInterval(() => {
+            updateTimer(); if(!gameActive) return;
+            
+            if (keys['ArrowLeft'] && paddleX > 15) paddleX -= 9;
+            if (keys['ArrowRight'] && paddleX < canvas.width - paddleW - 15) paddleX += 9;
+
+            if (bonusItem) {
+                bonusItem.y += bonusItem.vy;
+                if (bonusItem.y + bonusItem.radius >= paddleY && bonusItem.y - bonusItem.radius <= paddleY + paddleH && bonusItem.x >= paddleX && bonusItem.x <= paddleX + paddleW) {
+                    balls.push({ x: paddleX + paddleW / 2, y: paddleY - 15, dx: -4, dy: -5, radius: 9, isBonus: true });
+                    bonusItem = null;
+                    playSound('bonus');
+                } else if (bonusItem.y > canvas.height) {
+                    bonusItem = null;
+                }
+            }
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                let b = balls[i];
+                b.x += b.dx; b.y += b.dy;
+
+                if (b.x + b.radius > canvas.width - 15 || b.x - b.radius < 15) { b.dx = -b.dx; playSound('paddle'); }
+                if (b.y - b.radius < 55) { b.dy = -b.dy; playSound('paddle'); }
+
+                if (b.y + b.radius > canvas.height - 15) {
+                    balls.splice(i, 1);
+                    if (balls.length === 0) { triggerGameOver("Wszystkie bio-rdzenie zostały utracone!"); return; }
+                    continue;
+                }
+
+                if (b.y + b.radius >= paddleY && b.y - b.radius <= paddleY + paddleH && b.x >= paddleX && b.x <= paddleX + paddleW) {
+                    b.dy = -Math.abs(b.dy);
+                    b.dx = 8 * ((b.x - (paddleX + paddleW/2)) / (paddleW/2));
+                    playSound('paddle');
+                }
+
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        let brick = bricks[r][c];
+                        if (brick.status === 1) {
+                            if (b.x + b.radius > brick.x && b.x - b.radius < brick.x + blockW && b.y + b.radius > brick.y && b.y - b.radius < brick.y + blockH) {
+                                brick.status = 0; b.dy = -b.dy;
+                                destroyedCount++;
+                                playSound('hit');
+
+                                if (destroyedCount === 3) {
+                                    bonusItem = { x: brick.x + blockW / 2, y: brick.y + blockH, vy: 2.5, radius: 10 };
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let allDestroyed = true;
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) { if(bricks[r][c].status === 1) allDestroyed = false; }
+            }
+            if(allDestroyed) { triggerGameSuccess(); return; }
+
+            ctx.fillStyle = "#0c101b"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            scoreUi.innerText = `Ekstrakcja: Zniszczone blokady: ${destroyedCount} / ${rows*cols}`;
+
+            ctx.lineWidth = 2; ctx.strokeStyle = "#1e293b"; ctx.strokeRect(15, 55, canvas.width - 30, canvas.height - 70);
+
+            ctx.fillStyle = "#00ffcc"; ctx.fillRect(paddleX, paddleY, paddleW, paddleH);
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(paddleX, paddleY, paddleW, 3);
+
+            if (bonusItem) {
+                ctx.fillStyle = "#9b59b6"; ctx.beginPath(); ctx.arc(bonusItem.x, bonusItem.y, bonusItem.radius, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "#ffffff"; ctx.font = "10px sans-serif"; ctx.fillText("x2", bonusItem.x - 5, bonusItem.y + 3);
+            }
+
+            balls.forEach(b => {
+                ctx.fillStyle = b.isBonus ? "#9b59b6" : "#ffffff";
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI*2); ctx.fill();
+                ctx.lineWidth = 2; ctx.strokeStyle = b.isBonus ? "#ff69b4" : "#00b0ff"; ctx.stroke();
+            });
+
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) {
+                    let b = bricks[r][c];
+                    if(b.status === 1) {
+                        let baseColor = "#00ffcc";
+                        if (b.row === 0) baseColor = "#ff4757";
+                        if (b.row === 1) baseColor = "#9b59b6";
+                        
+                        ctx.fillStyle = baseColor; ctx.fillRect(b.x, b.y, blockW, blockH);
+                        ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.fillRect(b.x, b.y, blockW, 2);
+                    }
+                }
+            }
+        }, 1000/60);
+    }
+
+    function playMath() {
+        setPanelInfo("Test 04", "Kalibracja Synaps", "Zatwierdź sumy kontrolne algorytmu. Przejdź wszystkie 10 poziomów.", {"Zatwierdzenie": "ENTER"});
+        mathUi.style.display = 'flex'; topBar.style.display = 'flex';
+        updateProgressSymbols();
+        mathInput.value = ""; mathInput.focus();
+        startBackgroundMusic();
+
+        let currentTaskNum = 1; let currentAnswer = 0; const totalTasks = 10;
+
+        function generateTask() {
+            mathInput.value = "";
+            if (currentTaskNum === 10) {
+                mathInput.placeholder = "Kalibracja Synaps";
+                mathQuestion.style.fontSize = "22px";
+                mathQuestion.innerText = "√(" + Math.floor(Math.random()*999+100) + "³ * π) / sin(" + Math.floor(Math.random()*89+10) + "°) + ln(∑[x=1→∞] " + Math.floor(Math.random()*50) + "x / (" + Math.floor(Math.random()*15+2) + "x! - " + Math.floor(Math.random()*100) + ")) * 💻_OVERLOAD_ERROR_☠️";
+                mathStage.innerText = `KRYTYCZNE PRZECIĄŻENIE RDZENIA: 10 / 10`;
+                gameDuration = 12; timeStart = Date.now(); return;
+            }
+
+            mathQuestion.style.fontSize = "48px";
+            const ops = ['+', '-', '*']; const op = ops[Math.floor(Math.random() * ops.length)];
+            let a, b;
+            let currentTitle = "";
+            if (currentTaskNum <= 3) {
+                currentTitle = "Sonda Kapsułkowa 3D";
+            } else if (currentTaskNum <= 6) {
+                currentTitle = "Mostkowanie Światłowodów";
+            } else {
+                currentTitle = "Ekstrakcja Bakterii";
+            }
+            mathInput.placeholder = currentTitle;
+
+            if(op === '+') { a = Math.floor(Math.random() * 45) + 15; b = Math.floor(Math.random() * 45) + 15; currentAnswer = a + b; }
+            else if(op === '-') { a = Math.floor(Math.random() * 70) + 30; b = Math.floor(Math.random() * 25) + 5; currentAnswer = a - b; }
+            else { a = Math.floor(Math.random() * 8) + 3; b = Math.floor(Math.random() * 7) + 3; currentAnswer = a * b; }
+            
+            mathStage.innerText = `SEKWENCJA REKONFIGURACJI: ${currentTaskNum} / ${totalTasks}`; mathQuestion.innerText = `${a} ${op} ${b}`;
+            gameDuration = 8; timeStart = Date.now();
+        }
+
+        const checkMathAnswer = (e) => {
+            if(e.key === 'Enter') {
+                if (currentTaskNum === 10) {
+                    if(mathInput.value.trim() !== "") { window.removeEventListener('keydown', checkMathAnswer); triggerGameSuccess(); }
+                    return;
+                }
+                if(parseInt(mathInput.value) === currentAnswer) {
+                    playSound('wire'); currentTaskNum++; generateTask();
+                } else { window.removeEventListener('keydown', checkMathAnswer); triggerGameOver("Destabilizacja rdzenia neuro-matrycy!"); }
+            }
+        };
+        window.addEventListener('keydown', checkMathAnswer); generateTask(); gameActive = true; scoreUi.innerText = "Proces: Analiza bio-matematyczna";
+        gameInterval = setInterval(() => { updateTimer(); if(!gameActive) window.removeEventListener('keydown', checkMathAnswer); }, 1000/60);
+    }
+</script>
+</body>
+</html>
